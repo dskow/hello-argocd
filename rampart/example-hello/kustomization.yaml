@@ -1,0 +1,25 @@
+# The hello app with the Rampart agent, next to the plain one in k8s/.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: hello-rampart
+resources:
+  - ../../k8s
+  - ../base
+images:
+  - name: hello
+    newTag: 0.1.0-rampart
+patches:
+  - path: agent-patch.yaml
+  # The plain hello app already owns the public route.
+  - patch: |
+      apiVersion: networking.istio.io/v1
+      kind: Gateway
+      metadata:
+        name: hello
+      $patch: delete
+  - patch: |
+      apiVersion: networking.istio.io/v1
+      kind: VirtualService
+      metadata:
+        name: hello
+      $patch: delete

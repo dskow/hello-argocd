@@ -39,6 +39,25 @@ function Test-Repository {
     [bool](Invoke-Checked { aws ecr describe-repositories --region $Region --query "repositories[?repositoryName=='$Repository'].repositoryName" --output text })
 }
 
+function Push-Image([string]$Target) {
+    # Not "docker login": it saves to Windows Credential Manager, which rejects
+    # tokens as long as ECR's. Use a private Docker config, deleted afterwards.
+    $dockerHost = Invoke-Checked { docker context inspect --format '{{.Endpoints.docker.Host}}' }
+    $token = Invoke-Checked { aws ecr get-login-password --region $Region }
+    $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("AWS:$token"))
+    $config = Join-Path ([IO.Path]::GetTempPath()) "$Repository-docker-$PID"
+    $oldConfig, $oldHost = $env:DOCKER_CONFIG, $env:DOCKER_HOST
+    try {
+        New-Item -ItemType Directory $config | Out-Null
+        [IO.File]::WriteAllText("$config\config.json", (@{ auths = @{ $Registry = @{ auth = $auth } } } | ConvertTo-Json -Depth 4))
+        $env:DOCKER_CONFIG, $env:DOCKER_HOST = $config, $dockerHost
+        Invoke-Checked { docker push $Target }
+    } finally {
+        $env:DOCKER_CONFIG, $env:DOCKER_HOST = $oldConfig, $oldHost
+        if (Test-Path $config) { Remove-Item $config -Recurse -Force }
+    }
+}
+
 # CloudFormation stacks eksctl made for this cluster, node groups first.
 function Get-ClusterStacks {
     $q = "Stacks[?Tags[?Key=='alpha.eksctl.io/cluster-name' && Value=='$Cluster']].StackName"

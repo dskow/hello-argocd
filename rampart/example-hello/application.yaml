@@ -1,0 +1,25 @@
+# Applied by scripts/deploy-rampart-test.ps1, which fills in the registry.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hello-rampart
+  namespace: argocd
+  # Deleting this Application also deletes what it deployed.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/dskow/hello-argocd.git
+    targetRevision: main
+    path: rampart/example-hello
+    kustomize:
+      images:
+        - hello=SET_BY_SCRIPT/hello-argocd:*
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: hello-rampart
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

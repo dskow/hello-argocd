@@ -47,22 +47,7 @@ if (-not $hasRepository) {
 }
 if (-not $hasImage) {
     Invoke-Checked { docker build --platform linux/amd64 -t $target (Join-Path $Root 'app') }
-    # Not "docker login": it saves to Windows Credential Manager, which rejects
-    # tokens as long as ECR's. Use a private Docker config, deleted afterwards.
-    $dockerHost = Invoke-Checked { docker context inspect --format '{{.Endpoints.docker.Host}}' }
-    $token = Invoke-Checked { aws ecr get-login-password --region $Region }
-    $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("AWS:$token"))
-    $config = Join-Path ([IO.Path]::GetTempPath()) "$Repository-docker-$PID"
-    $oldConfig, $oldHost = $env:DOCKER_CONFIG, $env:DOCKER_HOST
-    try {
-        New-Item -ItemType Directory $config | Out-Null
-        [IO.File]::WriteAllText("$config\config.json", (@{ auths = @{ $Registry = @{ auth = $auth } } } | ConvertTo-Json -Depth 4))
-        $env:DOCKER_CONFIG, $env:DOCKER_HOST = $config, $dockerHost
-        Invoke-Checked { docker push $target }
-    } finally {
-        $env:DOCKER_CONFIG, $env:DOCKER_HOST = $oldConfig, $oldHost
-        if (Test-Path $config) { Remove-Item $config -Recurse -Force }
-    }
+    Push-Image $target
 }
 
 if ($hasCluster) {

@@ -1,0 +1,83 @@
+# Adds the Rampart agent to a Deployment. To reuse it for another app, change
+# the lines marked CHANGE and keep the rest.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello # CHANGE: Deployment name
+spec:
+  replicas: 1
+  template:
+    spec:
+      initContainers:
+        - name: rampart-agent
+          image: rampartai/rampart-damper:r6.27.10@sha256:1e4ecca9e200a2df05cbc191a2c45173b05c787982e76d369fa95336d3534fca
+          command: [sh, -ec]
+          args:
+            - |
+              mkdir -p /rampart/lib /rampart/entry
+              cp -r "$(python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"/. /rampart/lib
+              cp /launch/launch.py /rampart/
+              cp /launch/rampart_entry.py /rampart/entry/
+              : > /rampart/damper_audit.log
+              chmod 666 /rampart/damper_audit.log
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: rampart
+              mountPath: /rampart
+            - name: rampart-launch
+              mountPath: /launch
+      containers:
+        - name: hello # CHANGE: container name
+          # CHANGE: keep the first two words, then the app's own command (an
+          # installed command such as gunicorn, or a path to a .py file).
+          command: [python, /rampart/launch.py, gunicorn]
+          args: [--bind=0.0.0.0:8080, --workers=2, --access-logfile=-, "app:app"]
+          env:
+            - name: RAMPART_EXPECT_MODE
+              value: train
+            - name: RAMPART_SERVER__BASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rampart-agent
+                  key: server-url
+            - name: RAMPART_AGENT__API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rampart-agent
+                  key: api-key
+          # CHANGE: the app's own health check. Starting under the agent is slower.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          # The agent needs about 150Mi on top of the app.
+          resources:
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: rampart
+              mountPath: /rampart
+            # The agent writes here and breaks the app if it cannot.
+            - name: rampart
+              mountPath: /app/damper_audit.log
+              subPath: damper_audit.log
+      volumes:
+        - name: rampart
+          emptyDir: {}
+        - name: rampart-launch
+          configMap:
+            name: rampart-launch

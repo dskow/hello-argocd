@@ -14,10 +14,11 @@ Git repo -> Argo CD -> root app -> 0 istio-base     CRDs
 | `app/` | Flask app, tests, Dockerfile |
 | `cluster/cluster.yaml` | eksctl config: EKS 1.35, two t3.medium nodes, us-gov-west-1 |
 | `argocd/install/` | Argo CD 3.6.7 plus the health check that sync waves need |
-| `argocd/root.yaml` | The one Application you apply by hand |
+| `argocd/root.yaml` | The one Application that creates the others |
 | `argocd/apps/` | Applications for Istio 1.32.2 and the app |
 | `k8s/` | App manifests, Istio routing, strict mutual TLS |
-| `scripts/` | Create and tear down the cluster and image repository |
+| `scripts/` | Create, install and tear down |
+| `rampart/` | Run a Python app under the Rampart agent, here or on another Argo CD |
 
 The gateway is a private ClusterIP service, reached with `kubectl port-forward`.
 
