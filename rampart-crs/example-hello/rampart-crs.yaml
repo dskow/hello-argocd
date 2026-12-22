@@ -1,0 +1,28 @@
+# Applied by scripts/deploy-rampart-crs.ps1.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: rampart-crs
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/dskow/hello-argocd.git
+    targetRevision: main
+    path: rampart-crs/example-hello
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: rampart-crs
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # The kernel-call policy fails until Tetragon is running.
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m

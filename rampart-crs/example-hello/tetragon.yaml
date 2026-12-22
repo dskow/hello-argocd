@@ -1,0 +1,53 @@
+# Applied by scripts/deploy-rampart-crs.ps1.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tetragon
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://helm.cilium.io
+    chart: tetragon
+    targetRevision: 1.8.0
+    helm:
+      valuesObject:
+        tetragon:
+          # Which namespaces are written to the log, and so sent to Rampart.
+          exportAllowList: |-
+            {"namespace":["hello-rampart"],"event_set":["PROCESS_EXEC","PROCESS_EXIT","PROCESS_KPROBE"]}
+          exportDenyList: |-
+            {"health_check":true}
+          # Command lines reach Rampart as plain text. This hides common secrets;
+          # add patterns for the ones your programs take as arguments.
+          redactionFilters: |-
+            {"redact": ["(?i)--?[\\w-]*(?:password|passwd|secret|token|api[-_]?key|credential)[\\w-]*(?:\\s+|=)[\"']?([^\\s\"']+)", "(?i)(?:password|passwd|secret|token|api[-_]?key|credential)\\w*\\\\*[\"']?[=:]\\s*\\\\*[\"']?([^\\s\"'&\\\\]+)", "(?i)(?:bearer|basic)\\s+([^\\s\"']+)", "://[^/\\s:@]*:([^@\\s/]+)@"]}
+          # These differ on every connection, so each one would look like new
+          # behavior and training would never settle.
+          fieldFilters: |-
+            {"event_set":["PROCESS_KPROBE"],"fields":"args.arg.sock_arg.sport,args.arg.sock_arg.cookie","action":"EXCLUDE"}
+          # Root's group may read the log; the sensor runs in that group.
+          exportFilePerm: "640"
+          # On the node's network, so do not open a port nobody uses.
+          prometheus:
+            enabled: false
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 768Mi
+        # No second copy of the events in the pod's own log.
+        export:
+          mode: ""
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: tetragon
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

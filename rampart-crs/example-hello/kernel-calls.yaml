@@ -1,0 +1,47 @@
+# Kernel calls Tetragon reports for one namespace, on top of the program starts
+# and exits it always reports. It only reports: nothing is blocked.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: rampart-kernel-calls
+  namespace: hello-rampart
+  annotations:
+    # Tetragon's operator creates this resource type after it starts.
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  kprobes:
+    # Outgoing TCP connections
+    - call: tcp_connect
+      syscall: false
+      args:
+        - index: 0
+          type: sock
+    # Files opened under these folders. Every open would be far too many.
+    - call: security_file_open
+      syscall: false
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: Prefix
+              values:
+                - /etc/
+                - /root/
+                - /home/
+                - /run/secrets/
+                - /var/run/secrets/
+    # Becoming another user
+    - call: sys_setuid
+      syscall: true
+      args:
+        - index: 0
+          type: int
+    # Inspecting other processes, mounting, loading kernel modules
+    - call: sys_ptrace
+      syscall: true
+    - call: sys_mount
+      syscall: true
+    - call: sys_finit_module
+      syscall: true

@@ -1,0 +1,11 @@
+# The rampart-crs sensor, one per node. It needs Tetragon on the same nodes and
+# a secret named rampart-crs; see ../README.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: rampart-crs
+resources:
+  - daemonset.yaml
+images:
+  - name: rampartai/rampart-crs
+    newTag: r6.27.10
+    digest: sha256:f0f19b0aae40813072692cc80fc7df153bb9be0321347894550f452b203679cb

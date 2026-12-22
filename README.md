@@ -19,6 +19,7 @@ Git repo -> Argo CD -> root app -> 0 istio-base     CRDs
 | `k8s/` | App manifests, Istio routing, strict mutual TLS |
 | `scripts/` | Create, install and tear down |
 | `rampart/` | Run a Python app under the Rampart agent, here or on another Argo CD |
+| `rampart-crs/` | Watch kernel activity with Tetragon and the Rampart sensor, here or on another Argo CD |
 
 The gateway is a private ClusterIP service, reached with `kubectl port-forward`.
 

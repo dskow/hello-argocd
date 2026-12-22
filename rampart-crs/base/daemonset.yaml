@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: rampart-crs
+spec:
+  selector:
+    matchLabels:
+      app: rampart-crs
+  template:
+    metadata:
+      labels:
+        app: rampart-crs
+    spec:
+      automountServiceAccountToken: false
+      # Same nodes as Tetragon.
+      tolerations:
+        - operator: Exists
+      nodeSelector:
+        kubernetes.io/os: linux
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        # Tetragon's log is readable by root's group only.
+        supplementalGroups: [0]
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: rampart-crs
+          image: rampartai/rampart-crs
+          # The server address and API key come from the options file. Not from
+          # arguments, which Tetragon records, nor JAVA_TOOL_OPTIONS, which Java
+          # prints to the log.
+          command:
+            - java
+            - "@/etc/rampart/java.options"
+            - -DSensorControllerConfig.tetragonLogPath=/tetragon/tetragon.log
+            - -jar
+            - /app/app.jar
+          env:
+            - name: HOST_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tetragon-log
+              mountPath: /tetragon
+              readOnly: true
+            - name: options
+              mountPath: /etc/rampart
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tetragon-log
+          hostPath:
+            path: /var/log/tetragon
+            type: DirectoryOrCreate
+        - name: options
+          secret:
+            secretName: rampart-crs
+            defaultMode: 0440
+        - name: tmp
+          emptyDir: {}

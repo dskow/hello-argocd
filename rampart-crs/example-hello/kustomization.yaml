@@ -1,0 +1,6 @@
+# The sensor plus the kernel calls to watch in the hello-rampart namespace.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - kernel-calls.yaml
