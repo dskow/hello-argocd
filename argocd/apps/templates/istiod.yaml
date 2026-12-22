@@ -1,0 +1,44 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: istiod
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: https://blob.istio.io/istio-release/charts
+    chart: istiod
+    targetRevision: 1.32.2
+    helm:
+      valuesObject:
+        # Single replica: no autoscaler, and no disruption budget, which would
+        # block node drains during upgrades.
+        autoscaleEnabled: false
+        global:
+          defaultPodDisruptionBudget:
+            enabled: false
+        # The chart default requests 2Gi, too much for t3.medium nodes.
+        resources:
+          requests:
+            cpu: 100m
+            memory: 512Mi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: istio-system
+  # istiod updates these fields on its own webhooks once it is running.
+  ignoreDifferences:
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      jqPathExpressions:
+        - .webhooks[].failurePolicy
+        - .webhooks[].clientConfig.caBundle
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true

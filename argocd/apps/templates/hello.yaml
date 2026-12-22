@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hello
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/dskow/hello-argocd.git
+    targetRevision: main
+    path: k8s
+    kustomize:
+      images:
+        # ":*" keeps the tag set in k8s/kustomization.yaml.
+        - hello={{ required "registry is not set" .Values.registry }}/{{ .Values.repository }}:*
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: hello
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

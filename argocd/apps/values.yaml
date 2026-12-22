@@ -1,0 +1,3 @@
+# Set on the root Application by scripts/install-argocd.ps1.
+registry: ""
+repository: hello-argocd

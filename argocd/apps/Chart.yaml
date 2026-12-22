@@ -1,0 +1,5 @@
+# A chart only so that root.yaml can pass in the registry, which contains the
+# AWS account ID and so is kept out of Git.
+apiVersion: v2
+name: apps
+version: 0.1.0
