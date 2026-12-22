@@ -36,19 +36,8 @@ if (-not (Invoke-Checked { aws ecr list-images --repository-name $Repository --r
     Push-Image $target
 }
 
-if (-not (Invoke-Checked { kubectl get namespace $namespace --ignore-not-found -o name })) {
-    Invoke-Checked { kubectl create namespace $namespace }
-}
 if (-not $KeepSecret) {
-    $plain = (New-Object Net.NetworkCredential('', $key)).Password.Trim()
-    $encode = { param($s) [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($s)) }
-    $secret = @{
-        apiVersion = 'v1'; kind = 'Secret'; type = 'Opaque'
-        metadata = @{ name = 'rampart-agent'; namespace = $namespace }
-        data = @{ 'server-url' = (& $encode $ServerUrl.TrimEnd('/')); 'api-key' = (& $encode $plain) }
-    } | ConvertTo-Json -Depth 4
-    # Server-side apply, so the key is not also copied into an annotation.
-    Invoke-Checked { $secret | kubectl apply --server-side --force-conflicts -f - }
+    Set-RampartSecret $namespace $ServerUrl.TrimEnd('/') (New-Object Net.NetworkCredential('', $key)).Password.Trim()
 }
 
 $app = [IO.File]::ReadAllText((Join-Path $example 'application.yaml')).Replace('SET_BY_SCRIPT', $Registry)

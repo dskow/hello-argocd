@@ -58,6 +58,33 @@ function Push-Image([string]$Target) {
     }
 }
 
+function Set-Secret([string]$Namespace, [string]$Name, [hashtable]$Values) {
+    if (-not (Invoke-Checked { kubectl get namespace $Namespace --ignore-not-found -o name })) {
+        Invoke-Checked { kubectl create namespace $Namespace }
+    }
+    $data = @{}
+    foreach ($k in $Values.Keys) { $data[$k] = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Values[$k])) }
+    $secret = @{
+        apiVersion = 'v1'; kind = 'Secret'; type = 'Opaque'
+        metadata = @{ name = $Name; namespace = $Namespace }
+        data = $data
+    } | ConvertTo-Json -Depth 4
+    # Server-side apply, so the key is not also copied into an annotation.
+    Invoke-Checked { $secret | kubectl apply --server-side --force-conflicts -f - }
+}
+
+# For the Python agent
+function Set-RampartSecret([string]$Namespace, [string]$ServerUrl, [string]$ApiKey) {
+    Set-Secret $Namespace 'rampart-agent' @{ 'server-url' = $ServerUrl; 'api-key' = $ApiKey }
+}
+
+# For rampart-crs, which reads a file of Java options
+function Set-CrsSecret([string]$ServerUrl, [string]$ApiKey) {
+    $lines = "-Drampart.endpoint=$ServerUrl", "-DrampartAgent.apiKey=$ApiKey" |
+        ForEach-Object { '"' + $_.Replace('\', '\\').Replace('"', '\"') + '"' }
+    Set-Secret 'rampart-crs' 'rampart-crs' @{ 'java.options' = ($lines -join "`n") + "`n" }
+}
+
 # CloudFormation stacks eksctl made for this cluster, node groups first.
 function Get-ClusterStacks {
     $q = "Stacks[?Tags[?Key=='alpha.eksctl.io/cluster-name' && Value=='$Cluster']].StackName"

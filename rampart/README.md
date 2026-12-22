@@ -30,26 +30,28 @@ owner should agree to that first.
 ## 1. Set up the Rampart server
 
 Train mode is set on the server, not in Kubernetes. Whoever administers it does
-this once per app, with a DEVOPS key saved in `devops.key`:
+this once per app with a DEVOPS key, which the script asks for. First see what
+the key can access; this changes nothing:
 
 ```powershell
-$r = '--endpoint=https://RAMPART_SERVER:24667', '--key=devops.key'
-$c = '--workspace=WORKSPACE', '--context=CONTEXT'
-rampart-helper @r create context @c
-rampart-helper @r create config @c --config=python-train -f python-train.config
-rampart-helper @r bind config @c --config=python-train
-rampart-helper @r create behavior @c --behavior=CONTEXT-model
-rampart-helper @r bind behavior @c --behavior=CONTEXT-model
-rampart-helper @r create key @c --api-type=PRODUCTION --user=USER --expiresOn=MMDDYYYY -f agent.key
+.\scripts\setup-rampart-server.ps1
 ```
 
-These commands were read from the tool's source and have not been run against a
-server. Delete both key files when you are done. The agent gets the PRODUCTION
-key, never the DEVOPS one.
+Then create the context, train configuration and behavior model. The workspace
+must already exist. Nothing changes until you type `yes`:
+
+```powershell
+.\scripts\setup-rampart-server.ps1 -Workspace WORKSPACE -Context CONTEXT
+```
+
+The agent needs a PRODUCTION key for that context, never the DEVOPS one. Add
+`-StoreAgentKey` to create one and store it in this repo's test cluster. For
+another cluster, the Rampart administrator creates a separate context and key.
 
 ## 2. Test with the hello app
 
-Push this repo to GitHub, then run this and enter the server and key when asked:
+Push this repo to GitHub, then run this and enter the server and key when asked.
+Add `-KeepSecret` if you used `-StoreAgentKey`:
 
 ```powershell
 .\scripts\deploy-rampart-test.ps1
@@ -59,7 +61,14 @@ kubectl -n hello-rampart logs deploy/hello -c hello | Select-String launch
 Expect `[launch] Rampart agent mode: train`. The app runs in its own namespace,
 next to the plain `hello` app.
 
-To remove it:
+To stop it and keep the API key in the cluster, run this. Start it again with
+`deploy-rampart-test.ps1 -KeepSecret`:
+
+```powershell
+.\scripts\stop-rampart-test.ps1
+```
+
+To remove it, including its namespace and the stored API key:
 
 ```powershell
 kubectl -n argocd delete application hello-rampart
@@ -115,3 +124,11 @@ prints the reason as `[launch] ERROR`.
 
 The app depends on the Rampart server to start. The mode is checked only at
 start, so a later change on the server is not caught until the pod restarts.
+
+## Log messages you can ignore
+
+| Message | Meaning |
+| --- | --- |
+| `save_code_to_cache] ERROR: OSError` | The container's file system is read-only, so the agent cannot save its instrumented code. It uses it from memory; only startup is slower |
+| `could not find spec` | An optional package is not installed |
+| One `SSLError ... Retrying` at startup | The agent's connection is copied into gunicorn's workers, and it reconnects. Look into it if it keeps repeating |

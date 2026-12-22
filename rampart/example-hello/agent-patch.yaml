@@ -43,7 +43,7 @@ spec:
           # CHANGE: keep the first two words, then the app's own command (an
           # installed command such as gunicorn, or a path to a .py file).
           command: [python, /rampart/launch.py, gunicorn]
-          args: [--bind=0.0.0.0:8080, --workers=2, --access-logfile=-, "app:app"]
+          args: [--bind=0.0.0.0:8080, --workers=2, --no-control-socket, --access-logfile=-, "app:app"]
           env:
             - name: RAMPART_EXPECT_MODE
               value: train
