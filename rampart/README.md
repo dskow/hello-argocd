@@ -73,7 +73,7 @@ a Helm chart, add the fields from `agent-patch.yaml` to its Deployment template.
 1. Build the app image to meet "What the app needs" above.
 2. Copy `example-hello/agent-patch.yaml` next to the app's `kustomization.yaml`
    and edit the lines marked `CHANGE`.
-3. Add to `kustomization.yaml`, with a commit hash as the `ref`:
+3. Add to `kustomization.yaml`, with a full 40-character commit hash as the `ref`:
 
    ```yaml
    resources:
